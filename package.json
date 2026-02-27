@@ -52,7 +52,7 @@
     "@types/react-dom": "^19.0.4",
     "babel-plugin-react-compiler": "latest",
     "drizzle-kit": "^0.31.4",
-    "eslint": "^9.0.0",
+    "eslint": "^10.0.2",
     "eslint-config-prettier": "^10.1.1",
     "eslint-plugin-react-compiler": "latest",
     "eslint-plugin-react-hooks": "^7.0.1",
