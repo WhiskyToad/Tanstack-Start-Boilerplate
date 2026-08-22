@@ -1,73 +1,81 @@
-import { createServerClient } from '@supabase/ssr'
-import { getCookies, setCookie } from '@tanstack/react-start/server'
+import { betterAuth } from "better-auth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { tanstackStartCookies } from "better-auth/tanstack-start";
 
-/**
- * Server-side Supabase client with cookie bridging.
- *
- * Important: don't throw at module load time (build/dev can run without env).
- */
-export function getSupabaseServerClient() {
-  const supabaseUrl = process.env.SUPABASE_URL
-  const supabaseAnonKey = process.env.SUPABASE_ANON_KEY
+import { db } from "~/lib/server/db";
+import { authSchema } from "~/lib/server/db/schema";
+import { sendAuthEmail } from "~/lib/server/email";
+import { assertProductionEmailEnv, serverEnv } from "~/lib/server/env";
 
-  if (!supabaseUrl) throw new Error('Missing SUPABASE_URL')
-  if (!supabaseAnonKey) throw new Error('Missing SUPABASE_ANON_KEY')
+assertProductionEmailEnv(serverEnv);
 
-  return createServerClient(supabaseUrl, supabaseAnonKey, {
-    cookies: {
-      getAll() {
-        return Object.entries(getCookies()).map(([name, value]) => ({
-          name,
-          value,
-        }))
-      },
-      setAll(cookies: Array<{ name: string; value: string }>) {
-        cookies.forEach((cookie) => {
-          setCookie(cookie.name, cookie.value)
-        })
-      },
+const socialProviders = {
+  ...(serverEnv.GITHUB_CLIENT_ID && serverEnv.GITHUB_CLIENT_SECRET
+    ? {
+        github: {
+          clientId: serverEnv.GITHUB_CLIENT_ID,
+          clientSecret: serverEnv.GITHUB_CLIENT_SECRET,
+        },
+      }
+    : {}),
+  ...(serverEnv.GOOGLE_CLIENT_ID && serverEnv.GOOGLE_CLIENT_SECRET
+    ? {
+        google: {
+          clientId: serverEnv.GOOGLE_CLIENT_ID,
+          clientSecret: serverEnv.GOOGLE_CLIENT_SECRET,
+          prompt: "select_account" as const,
+        },
+      }
+    : {}),
+};
+
+export const auth = betterAuth({
+  appName: "TanStarter",
+  baseURL: serverEnv.BETTER_AUTH_URL,
+  secret: serverEnv.BETTER_AUTH_SECRET,
+  database: drizzleAdapter(db, {
+    provider: "pg",
+    schema: authSchema,
+  }),
+  trustedOrigins: [serverEnv.BETTER_AUTH_URL],
+  emailAndPassword: {
+    enabled: true,
+    minPasswordLength: 8,
+    requireEmailVerification: serverEnv.NODE_ENV === "production",
+    sendResetPassword: async ({ user, url }) => {
+      await sendAuthEmail({ kind: "password-reset", to: user.email, url });
     },
-  })
-}
-
-export const auth = {
-  signIn: async (email: string, password: string) => {
-    const supabase = getSupabaseServerClient()
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    })
-    if (error) throw error
-    return data
   },
-
-  signUp: async (email: string, password: string) => {
-    const supabase = getSupabaseServerClient()
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-    })
-    if (error) throw error
-    return data
+  emailVerification: {
+    sendOnSignUp: true,
+    sendOnSignIn: true,
+    autoSignInAfterVerification: true,
+    sendVerificationEmail: async ({ user, url }) => {
+      await sendAuthEmail({ kind: "verification", to: user.email, url });
+    },
   },
-
-  signOut: async () => {
-    const supabase = getSupabaseServerClient()
-    const { error } = await supabase.auth.signOut()
-    if (error) throw error
+  socialProviders,
+  account: {
+    encryptOAuthTokens: true,
   },
-
-  getSession: async () => {
-    const supabase = getSupabaseServerClient()
-    const { data: { session }, error } = await supabase.auth.getSession()
-    if (error) throw error
-    return session
+  rateLimit: {
+    enabled: true,
+    window: 60,
+    max: 100,
+    customRules: {
+      "/sign-in/email": { window: 60, max: 10 },
+      "/sign-up/email": { window: 60, max: 5 },
+      "/request-password-reset": { window: 300, max: 5 },
+    },
   },
+  advanced: {
+    cookiePrefix: "tanstarter",
+    useSecureCookies: serverEnv.NODE_ENV === "production",
+  },
+  plugins: [tanstackStartCookies()],
+});
 
-  getUser: async () => {
-    const supabase = getSupabaseServerClient()
-    const { data: { user }, error } = await supabase.auth.getUser()
-    if (error) throw error
-    return user
-  }
-}
+export const authProviders = {
+  github: Boolean(serverEnv.GITHUB_CLIENT_ID && serverEnv.GITHUB_CLIENT_SECRET),
+  google: Boolean(serverEnv.GOOGLE_CLIENT_ID && serverEnv.GOOGLE_CLIENT_SECRET),
+};

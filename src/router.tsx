@@ -1,40 +1,38 @@
-import { QueryClient, MutationCache } from "@tanstack/react-query";
-import { createRouter as createTanStackRouter } from "@tanstack/react-router";
-import { routerWithQueryClient } from "@tanstack/react-router-with-query";
+import { QueryClient } from "@tanstack/react-query";
+import { createRouter } from "@tanstack/react-router";
+import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 
+import { AppLoading } from "~/lib/components/AppLoading";
 import { DefaultCatchBoundary } from "~/lib/components/DefaultCatchBoundary";
 import { NotFound } from "~/lib/components/NotFound";
 import { routeTree } from "./routeTree.gen";
 
 export function getRouter() {
   const queryClient = new QueryClient({
-    mutationCache: new MutationCache({
-      onSettled: (_, __, ___, mutation) => {
-        // Invalidate the specific query that was affected by this mutation
-        const queryKey = mutation.options.mutationKey?.[0]
-        if (queryKey) {
-          queryClient.invalidateQueries({ queryKey: [queryKey] })
-        }
+    defaultOptions: {
+      queries: {
+        staleTime: 30_000,
+        retry: 1,
       },
-    }),
+      mutations: {
+        retry: 0,
+      },
+    },
   });
 
-  const router = routerWithQueryClient(
-    createTanStackRouter({
-      routeTree,
-      context: { queryClient },
-      defaultPreload: "intent",
-      // react-query will handle data fetching & caching
-      // https://tanstack.com/router/latest/docs/framework/react/guide/data-loading#passing-all-loader-events-to-an-external-cache
-      defaultPreloadStaleTime: 0,
-      defaultErrorComponent: DefaultCatchBoundary,
-      defaultNotFoundComponent: NotFound,
-      scrollRestoration: true,
-      defaultStructuralSharing: true,
-    }),
-    queryClient,
-  );
+  const router = createRouter({
+    routeTree,
+    context: { queryClient },
+    defaultPreload: "intent",
+    defaultErrorComponent: DefaultCatchBoundary,
+    defaultNotFoundComponent: NotFound,
+    defaultPendingComponent: AppLoading,
+    defaultPendingMs: 150,
+    defaultPendingMinMs: 300,
+    scrollRestoration: true,
+  });
 
+  setupRouterSsrQueryIntegration({ router, queryClient });
   return router;
 }
 

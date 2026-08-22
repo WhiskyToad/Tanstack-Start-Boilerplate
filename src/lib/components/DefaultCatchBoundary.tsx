@@ -1,52 +1,56 @@
 import {
-  ErrorComponent,
-  type ErrorComponentProps,
   Link,
   rootRouteId,
   useMatch,
   useRouter,
+  type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { Button } from "./ui/button";
+import { AlertTriangleIcon, ArrowLeftIcon, RefreshCwIcon } from "lucide-react";
+
+import { Button } from "~/lib/components/ui/button";
 
 export function DefaultCatchBoundary({ error }: Readonly<ErrorComponentProps>) {
   const router = useRouter();
-  const isRoot = useMatch({
-    strict: false,
-    select: (state) => state.id === rootRouteId,
-  });
+  const isRoot = useMatch({ strict: false, select: (state) => state.id === rootRouteId });
 
-  console.error(error);
+  if (import.meta.env.DEV) console.error(error);
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-6 p-4">
-      <ErrorComponent error={error} />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          onClick={() => {
-            router.invalidate();
-          }}
-        >
-          Try Again
-        </Button>
-        {isRoot ? (
-          <Button asChild variant="secondary">
-            <Link to="/">Home</Link>
+    <main className="grid min-h-svh place-items-center bg-muted/30 px-6">
+      <div className="max-w-md text-center">
+        <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-destructive/10 text-destructive">
+          <AlertTriangleIcon className="size-5" />
+        </span>
+        <h1 className="mt-5 text-2xl font-semibold tracking-tight">
+          Something went wrong
+        </h1>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          We could not finish that request. Try again, or return to a safe page.
+        </p>
+        <div className="mt-6 flex justify-center gap-2">
+          <Button onClick={() => router.invalidate()}>
+            <RefreshCwIcon data-icon="inline-start" /> Try again
           </Button>
-        ) : (
-          <Button asChild variant="secondary">
-            <Link
-              to="/"
-              onClick={(e) => {
-                e.preventDefault();
-                window.history.back();
-              }}
-            >
-              Go Back
-            </Link>
+          <Button
+            variant="outline"
+            render={
+              isRoot ? (
+                <Link to="/" />
+              ) : (
+                <Link
+                  to="/"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    window.history.back();
+                  }}
+                />
+              )
+            }
+          >
+            <ArrowLeftIcon data-icon="inline-start" /> {isRoot ? "Home" : "Go back"}
           </Button>
-        )}
+        </div>
       </div>
-    </div>
+    </main>
   );
 }

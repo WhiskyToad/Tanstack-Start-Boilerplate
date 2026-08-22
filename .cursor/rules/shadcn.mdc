@@ -3,4 +3,4 @@ description:
 globs: 
 alwaysApply: true
 ---
-for shadcn installation always use npx shadcn@canary <package-name>
+For shadcn installation always use `npx shadcn@latest add <component>`.

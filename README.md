@@ -1,138 +1,101 @@
-# [TanStack Starter](https://github.com/mwolf1989/tanstack-starter)
+# TanStarter SaaS
 
-A minimal starter template for 🏝️ TanStack Start with Supabase authentication, forked from [dotnize/tanstarter](https://github.com/dotnize/tanstarter).
+A production-minded TanStack Start boilerplate with portable PostgreSQL, Better Auth, Drizzle, and a curated shadcn/Base UI product system.
 
-- [React 19](https://react.dev) + [React Compiler](https://react.dev/learn/react-compiler)
-- TanStack [Start](https://tanstack.com/start/latest) + [Router](https://tanstack.com/router/latest) + [Query](https://tanstack.com/query/latest)
-- [Tailwind CSS v4](https://tailwindcss.com/) + [shadcn/ui](https://ui.shadcn.com/)
-- [Supabase](https://supabase.com/) Authentication and Database with SSR
+Supabase is not required. Use local PostgreSQL, Neon, Supabase strictly as a Postgres host, or any provider that supplies a pooled `DATABASE_URL`.
 
-## Getting Started
+## What is included
 
-1. Clone this repository:
-   ```bash
-   git clone https://github.com/mwolf1989/tanstack-starter.git
-   ```
+- React 19.2 and TanStack Start, Router, Query, and Form
+- Better Auth with email/password, verification, password reset, and optional Google/GitHub OAuth
+- Drizzle ORM and generated PostgreSQL migrations
+- Resend email delivery with a safe development preview logger
+- Responsive SaaS shell, light/dark/system themes, and accessible Base UI components
+- An owner-isolated Tasks feature with search, filters, CRUD, optimistic updates, rollback, and toasts
+- Vercel Node 24 output through Nitro, while remaining usable on other Node hosts
+- Vitest unit, component, and optional PostgreSQL integration tests (no browser automation suite)
 
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
+## Local setup
 
-3. Create a `.env` file based on [`.env.example`](./.env.example) and add your Supabase credentials:
-   ```env
-   SUPABASE_URL=your-project-url
-   SUPABASE_ANON_KEY=your-anon-key
-   SUPABASE_SERVICE_ROLE_KEY=
-   ```
+Requirements: Node 24, npm, and Docker (or an existing PostgreSQL 17-compatible database).
 
-4. Run the development server:
-   ```bash
-   npm run dev
-   ```
-   The development server should be now running at [http://localhost:3000](http://localhost:3000).
+```bash
+npm ci
+cp .env.example .env
+docker compose up -d
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
 
-## Database Seeding
+Open [http://localhost:3000](http://localhost:3000). The optional seed account is `demo@example.com` with password `demo-password`; never use these credentials in production.
 
-This template includes a database seeding system using Supabase. To seed the database with sample data:
+## Environment
 
-1. Link your project (if not already linked):
-   ```bash
-   npx supabase link --project-ref your-project-ref
-   ```
+Start from `.env.example`.
 
-2. Run the seed command:
-   ```bash
-   npm run db:seed
-   ```
+- `DATABASE_URL`: pooled PostgreSQL connection string
+- `BETTER_AUTH_URL`: canonical application URL, such as `http://localhost:3000`
+- `BETTER_AUTH_SECRET`: a random secret of at least 32 characters
+- `RESEND_API_KEY`: required in production when password authentication is enabled
+- `EMAIL_FROM`: verified Resend sender
+- `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`: optional; both must be present to show GitHub sign-in
+- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: optional; both must be present to show Google sign-in
+- `VITE_APP_NAME`: safe, browser-visible application name
 
-This will reset your database and apply the seed data defined in `supabase/seed.sql`. The seed file includes sample todos that you can use as a starting point.
+In development, authentication emails are logged on the server with their preview URL. In production, startup fails clearly if Resend is not configured.
 
-Note: The seed data uses a placeholder user ID. You'll need to replace the user IDs in `supabase/seed.sql` with actual user IDs from your Supabase auth system.
+## Database workflow
 
-## Authentication with Supabase
+```bash
+npm run db:generate  # generate a migration after schema changes
+npm run db:migrate   # apply committed migrations
+npm run db:seed      # add the optional local demo account/data
+npm run db:studio    # inspect data with Drizzle Studio
+```
 
-This template uses Supabase for authentication with server-side rendering (SSR) support. Key features:
+The schema lives in `src/lib/server/db/schema.ts`; migrations live in `drizzle/`. Task mutations validate payloads with Zod and always scope reads and writes to the authenticated owner.
 
-- Server-side authentication using `@supabase/ssr`
-- Proper cookie handling for authentication tokens
-- Protected routes with automatic redirection
-- Email/Password and OAuth authentication support
-- Type-safe authentication functions
+## OAuth and email
 
-### Authentication Flow
+Create OAuth applications with these callback URLs:
 
-1. **Sign In**: Server-side authentication with proper cookie management
-   ```typescript
-   const signInFn = createServerFn()
-     .validator((d) => d as SignInCredentials)
-     .handler(async ({ data }) => {
-       const supabase = getSupabaseServerClient();
-       const { error } = await supabase.auth.signInWithPassword(data);
-       // Cookies are automatically handled
-       return error ? { error: true } : { success: true };
-     });
-   ```
+- GitHub: `<BETTER_AUTH_URL>/api/auth/callback/github`
+- Google: `<BETTER_AUTH_URL>/api/auth/callback/google`
 
-2. **Protected Routes**: Automatic authentication checks and redirects
-   ```typescript
-   export const Route = createFileRoute("/dashboard")({
-     loader: async ({ context }) => {
-       const result = await context.queryClient.fetchQuery({
-         queryKey: ["dashboard-auth"],
-         queryFn: () => checkAuth(),
-       });
-       if (!result.authenticated) {
-         throw redirect({ to: "/signin" });
-       }
-       return { user: result.user };
-     },
-   });
-   ```
+For Resend, verify your sending domain and set `EMAIL_FROM` to an address on that domain. Verification and reset messages are rendered from `src/lib/server/email.tsx`.
 
-## Model Context Protocol (MCP)
+## Deploy to Vercel
 
-This template includes support for the Model Context Protocol (MCP), which allows AI tools to interact with your Supabase database using natural language commands. To set up MCP:
+1. Create a PostgreSQL database with a pooled connection string.
+2. Add the environment variables above to the Vercel project.
+3. Apply migrations to production with `npm run db:migrate` from a trusted deployment step.
+4. Deploy. `npm run vercel-build` produces `.vercel/output` for Node 24.
 
-1. Create a `.cursor` directory in your project root if it doesn't exist
-2. Create a `.cursor/mcp.json` file with the following configuration:
-   ```json
-   {
-     "mcpServers": {
-       "supabase": {
-         "command": "npx",
-         "args": ["-y", "@modelcontextprotocol/server-postgres", "<connection-string>"]
-       }
-     }
-   }
-   ```
-3. Replace `<connection-string>` with your Supabase database connection string from your project's Connection settings
+The database pool is registered with Vercel for safe cleanup. No proprietary Vercel database product is required.
 
-Once configured, you can use AI tools to:
-- Query your database using natural language
-- Create and modify tables
-- Perform SQL operations
-- Get insights about your data structure
+For another Node host, use `npm run build:node` and then `npm start`. Database and authentication code do not depend on Vercel.
 
-For more information, read the [Supabase MCP Article](https://supabase.com/docs/guides/getting-started/mcp?queryGroups=os&os=mac).
+## Quality commands
 
-## Issue watchlist
+```bash
+npm run typecheck
+npm run lint
+npm run format:check
+npm run test
+npm run test:integration  # runs when TEST_DATABASE_URL is set
+npm run build
+npm run check
+```
 
-- [React Compiler docs](https://react.dev/learn/react-compiler), [Working Group](https://github.com/reactwg/react-compiler/discussions) - React Compiler is still in beta. You can disable it in [app.config.ts](./app.config.ts#L15) if you prefer.
-- https://github.com/TanStack/router/discussions/2863 - TanStack Start is currently in beta and may still undergo major changes.
-- https://github.com/shadcn-ui/ui/discussions/6714 - We're using the `canary` version of shadcn/ui for Tailwind v4 support.
+GitHub Actions runs clean installation, migrations against PostgreSQL 17, type checking, linting, formatting, tests, and the production build.
 
-## Scripts
+## Adding UI
 
-- **`ui`** - The shadcn/ui CLI. (e.g. `npm run ui add button` to add the button component)
-- **`format`** and **`lint`** - Run Prettier and ESLint.
+The starter intentionally ships a focused component set. Add individual current shadcn components as needed:
 
-## Building for production
+```bash
+npm run ui -- add calendar
+```
 
-Read the [hosting docs](https://tanstack.com/start/latest/docs/framework/react/hosting) for information on how to deploy your TanStack Start app.
-
-## Acknowledgements
-
-- [dotnize/tanstarter](https://github.com/dotnize/tanstarter) - The original template this project is based on
-- [nekochan0122/tanstack-boilerplate](https://github.com/nekochan0122/tanstack-boilerplate) - A batteries-included TanStack Start boilerplate that inspired some patterns
-- [Supabase Auth Helpers](https://supabase.com/docs/guides/auth/auth-helpers/nextjs) for SSR authentication implementation
+Keep additions product-led rather than turning the repository into a kitchen-sink catalogue.

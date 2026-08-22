@@ -1,101 +1,69 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import {
   createRootRouteWithContext,
   HeadContent,
   Outlet,
-  ScriptOnce,
   Scripts,
 } from "@tanstack/react-router";
-import { createServerFn } from "@tanstack/react-start";
-
-import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
+import { ThemeProvider } from "next-themes";
 
+import { Toaster } from "~/lib/components/ui/sonner";
+import { TooltipProvider } from "~/lib/components/ui/tooltip";
 import appCss from "~/lib/styles/app.css?url";
 
-interface UserData {
-  id: string;
-  email?: string;
-  user_metadata: { [key: string]: object };
-  app_metadata: { [key: string]: object };
-}
-
-const getUser = createServerFn({ method: "GET" }).handler(async () => {
-  const { getSupabaseServerClient } = await import("~/lib/server/auth");
-  const supabase = getSupabaseServerClient();
-    const { data: { user }, error } = await supabase.auth.getUser();
-    if (error) {
-      console.warn("Auth error:", error);
-      return null;
-    }
-    if (!user) return null;
-    
-    // Return only serializable user data
-    const { id, email, user_metadata, app_metadata } = user;
-    return { id, email, user_metadata, app_metadata } as UserData;
-  });
-
-export const Route = createRootRouteWithContext<{
-  queryClient: QueryClient;
-  user: Awaited<ReturnType<typeof getUser>>;
-}>()({
-  beforeLoad: async ({ context }) => {
-    // Invalidate the user query to ensure fresh data
-    await context.queryClient.invalidateQueries({ queryKey: ["user"] });
-    
-    const user = await context.queryClient.fetchQuery({
-      queryKey: ["user"],
-      queryFn: ({ signal }) => getUser({ signal }),
-      staleTime: 0, // Consider the data stale immediately
-    });
-    return { user };
-  },
+export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
     meta: [
+      { charSet: "utf-8" },
+      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { title: "TanStarter — Ship your next SaaS faster" },
       {
-        charSet: "utf-8",
+        name: "description",
+        content:
+          "A production-minded TanStack Start SaaS boilerplate with Better Auth and PostgreSQL.",
       },
+      { property: "og:title", content: "TanStarter" },
       {
-        name: "viewport",
-        content: "width=device-width, initial-scale=1",
+        property: "og:description",
+        content: "A modern, portable foundation for your next SaaS product.",
       },
-      {
-        title: "TanStack Supabase Router",
-      },
+      { property: "og:type", content: "website" },
+      { name: "theme-color", content: "#4f46e5" },
     ],
-    links: [{ rel: "stylesheet", href: appCss }],
+    links: [
+      { rel: "stylesheet", href: appCss },
+      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+    ],
   }),
   component: RootComponent,
 });
 
 function RootComponent() {
   return (
-    <RootDocument>
-      <Outlet />
-    </RootDocument>
-  );
-}
-
-function RootDocument({ children }: { readonly children: React.ReactNode }) {
-  return (
-    // suppress since we're updating the "dark" class in a custom script below
-    <html suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
       <body>
-        <ScriptOnce>
-          {`document.documentElement.classList.toggle(
-            'dark',
-            localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)
-            )`}
-        </ScriptOnce>
-
-        {children}
-
-        <ReactQueryDevtools buttonPosition="bottom-left" />
-        <TanStackRouterDevtools position="bottom-right" />
-
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
+          <TooltipProvider>
+            <Outlet />
+            <Toaster richColors closeButton />
+          </TooltipProvider>
+        </ThemeProvider>
+        {import.meta.env.DEV && (
+          <>
+            <ReactQueryDevtools buttonPosition="bottom-left" />
+            <TanStackRouterDevtools position="bottom-right" />
+          </>
+        )}
         <Scripts />
       </body>
     </html>

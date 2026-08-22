@@ -3,7 +3,6 @@ import js from "@eslint/js";
 import pluginQuery from "@tanstack/eslint-plugin-query";
 import pluginRouter from "@tanstack/eslint-plugin-router";
 import eslintConfigPrettier from "eslint-config-prettier";
-import reactCompiler from "eslint-plugin-react-compiler";
 import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 import tseslint from "typescript-eslint";
@@ -11,7 +10,17 @@ import tseslint from "typescript-eslint";
 // TODO: clean up for better composability
 export default tseslint.config(
   {
-    ignores: ["dist", ".vinxi", ".wrangler", ".vercel", ".netlify", ".output", "build/"],
+    ignores: [
+      "dist",
+      ".vinxi",
+      ".wrangler",
+      ".vercel",
+      ".netlify",
+      ".output",
+      "build/",
+      "coverage/",
+      "src/routeTree.gen.ts",
+    ],
   },
   {
     files: ["**/*.{ts,tsx}"],
@@ -37,7 +46,6 @@ export default tseslint.config(
       ...reactHooks.configs.recommended.rules,
     },
   },
-  reactCompiler.configs.recommended,
   {
     files: ["**/*.{ts,tsx}"],
     languageOptions: {
@@ -51,11 +59,19 @@ export default tseslint.config(
   },
   {
     rules: {
-      // You can override any rules here
-      // "@eslint-react/prefer-read-only-props": "off",
-      // "@eslint-react/no-forward-ref": "off",
-      // "@eslint-react/no-context-provider": "off",
-      // "react-compiler/react-compiler": "warn",
+      "@eslint-react/no-array-index-key": "off",
+      "@eslint-react/no-nested-component-definitions": "off",
+      "@eslint-react/jsx-no-children-prop": "off",
+    },
+  },
+  {
+    files: ["src/lib/components/ui/**/*.{ts,tsx}", "src/lib/hooks/**/*.{ts,tsx}"],
+    rules: {
+      "@eslint-react/no-context-provider": "off",
+      "@eslint-react/no-leaked-conditional-rendering": "off",
+      "@eslint-react/no-use-context": "off",
+      "@eslint-react/set-state-in-effect": "off",
+      "@eslint-react/use-state": "off",
     },
   },
 );

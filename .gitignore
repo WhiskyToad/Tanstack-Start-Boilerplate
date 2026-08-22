@@ -1,6 +1,4 @@
 node_modules
-package-lock.json
-yarn.lock
 
 .DS_Store
 .cache
@@ -17,6 +15,9 @@ dist
 /api/
 /server/build
 /public/build
+
+# Test coverage
+/coverage
 
 # docker-compose db (only ignore the root db folder)
 /db

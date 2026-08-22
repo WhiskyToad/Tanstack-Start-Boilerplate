@@ -1,10 +1,20 @@
 services:
   db:
-    image: postgres:17.2-alpine
+    image: postgres:17-alpine
+    restart: unless-stopped
     ports:
-      - 5432:5432
-    volumes:
-      - ./db:/var/lib/postgresql/data
+      - "5432:5432"
     environment:
-      - POSTGRES_USER=user
-      - POSTGRES_PASSWORD=secret
+      POSTGRES_DB: tanstarter
+      POSTGRES_USER: tanstarter
+      POSTGRES_PASSWORD: tanstarter
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tanstarter -d tanstarter"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - tanstarter-postgres:/var/lib/postgresql/data
+
+volumes:
+  tanstarter-postgres:
